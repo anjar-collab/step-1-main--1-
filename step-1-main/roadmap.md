@@ -1,0 +1,5 @@
+- [x] Add optional SearXNG research with reliable source links to chat.
+- [x] Add optional browser-reader HTTP adapter without bundling a local browser.
+- [x] Add optional Hugging Face text inference fallback using server-only credentials.
+- [x] Add configurable ComfyUI image generation with Pollinations/Lovable fallbacks and image controls.
+- [x] Document service configuration and verify integrations/fallback paths with focused tests.
