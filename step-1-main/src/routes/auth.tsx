@@ -2,7 +2,6 @@ import { Logo } from "@/components/app/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { lovable } from "@/integrations/lovable/index";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/components/theme-provider";
@@ -159,14 +158,21 @@ function AuthPage() {
   const signInWithGoogle = async () => {
     setBusy(true);
     try {
-      const result = await lovable.auth.signInWithOAuth("google", {
-        redirect_uri: window.location.origin,
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: `${window.location.origin}/auth`,
+          queryParams: {
+            prompt: "select_account",
+            access_type: "offline",
+          },
+          skipBrowserRedirect: false,
+        },
       });
-      if (result.error) {
+      if (error) {
+        console.error("Google OAuth failed", error);
         toast.error("Google sign-in is temporarily unavailable. Please try again.");
-        return;
       }
-      if (!result.redirected) void navigate({ to: "/" });
     } catch {
       toast.error("Google sign-in is temporarily unavailable. Please try again.");
     } finally {

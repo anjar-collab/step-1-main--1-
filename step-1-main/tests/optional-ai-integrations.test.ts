@@ -12,10 +12,15 @@ import {
   generateHuggingFaceFallback,
 } from "../src/lib/huggingface.server";
 import { needsWebSearch, prioritizeSearchResults } from "../src/lib/web-search.server";
+import {
+  extractPollinationsText,
+  generatePollinationsFallback,
+} from "../src/lib/pollinations.server";
 
 const environmentKeys = [
   "HF_TOKEN",
   "HF_MODEL",
+  "POLLINATIONS_API_KEY",
   "COMFYUI_URL",
   "COMFYUI_TOKEN",
   "COMFYUI_WORKFLOW_JSON",
@@ -177,6 +182,37 @@ describe("optional Hugging Face fallback", () => {
 
     expect(authHeader).toBe("Bearer test-token");
     expect(answer).toBe("Jawaban dari fallback");
+  });
+});
+
+describe("keyless text fallback", () => {
+  it("extracts text from a Pollinations OpenAI-compatible response", () => {
+    expect(
+      extractPollinationsText({
+        choices: [{ message: { content: "  Jawaban dari Pollinations  " } }],
+      }),
+    ).toBe("Jawaban dari Pollinations");
+  });
+
+  it("uses a server-side optional API key", async () => {
+    process.env["POLLINATIONS_API_KEY"] = "test-pollinations-key";
+    let authHeader = "";
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      authHeader = new Headers(init?.headers).get("authorization") ?? "";
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: "Jawaban siap" } }] }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    const answer = await generatePollinationsFallback(
+      "system",
+      [{ role: "user", content: "question" }],
+      new AbortController().signal,
+    );
+
+    expect(authHeader).toBe("Bearer test-pollinations-key");
+    expect(answer).toBe("Jawaban siap");
   });
 });
 

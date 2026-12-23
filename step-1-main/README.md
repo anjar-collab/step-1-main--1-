@@ -32,6 +32,7 @@ The chat continues to work with its existing OpenRouter and built-in fallbacks w
 | Variable | Purpose |
 | --- | --- |
 | `OPENROUTER_API_KEY` | Required for the primary chat model provider. |
+| `POLLINATIONS_API_KEY` | Optional key for the keyless text fallback; improves reliability and usage limits. |
 | `SEARXNG_URL` | Optional SearXNG instance for live web search. Without it, search falls back to DuckDuckGo and Indonesian Wikipedia; neither requires an API key. |
 | `PAGE_READER_URL` | Optional HTTP page-reading service. It accepts a JSON POST containing `url` and `maxChars`, and returns JSON with a `text` field. |
 | `PAGE_READER_TOKEN` | Optional bearer token for the configured page reader. |

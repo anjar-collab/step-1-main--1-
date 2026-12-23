@@ -11,6 +11,7 @@ import { resolveMode } from "@/lib/models";
 import { needsWebSearch, webContext } from "@/lib/web-search.server";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
 import { generateHuggingFaceFallback } from "@/lib/huggingface.server";
+import { generatePollinationsFallback } from "@/lib/pollinations.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import {
@@ -146,9 +147,6 @@ export const Route = createFileRoute("/api/chat")({
         }
 
         const apiKey = process.env["OPENROUTER_API_KEY"];
-        if (!apiKey) {
-          return json({ error: "Layanan AI belum dikonfigurasi (OPENROUTER_API_KEY kosong)." }, 500);
-        }
 
         // Run all lookups in parallel to cut time-to-first-token.
         const [guestCount, profileRes, memoriesRes] = await Promise.all([
@@ -331,19 +329,21 @@ export const Route = createFileRoute("/api/chat")({
             };
 
             // Try every candidate until one answers, so the user always gets a reply.
-            const chain = [
-              mode.model,
-              mode.fallback,
-              ...(hasImage
-                ? ["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]
-                : [
-                    "nvidia/nemotron-3.5-lightning:free",
-                    "nvidia/nemotron-3-super-120b-a12b:free",
-                    "google/gemma-4-31b-it:free",
-                    "thinkingmachines/inkling:free",
-                    "poolside/laguna-s-2.1:free",
-                  ]),
-            ].filter((v, i, arr) => arr.indexOf(v) === i);
+            const chain = apiKey
+              ? [
+                  mode.model,
+                  mode.fallback,
+                  ...(hasImage
+                    ? ["google/gemma-4-26b-a4b-it:free", "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"]
+                    : [
+                        "nvidia/nemotron-3.5-lightning:free",
+                        "nvidia/nemotron-3-super-120b-a12b:free",
+                        "google/gemma-4-31b-it:free",
+                        "thinkingmachines/inkling:free",
+                        "poolside/laguna-s-2.1:free",
+                      ]),
+                ].filter((v, i, arr) => arr.indexOf(v) === i)
+              : [];
             let lastError: unknown = null;
             for (const modelId of chain) {
               try {
@@ -365,6 +365,25 @@ export const Route = createFileRoute("/api/chat")({
                 );
                 if (answer) {
                   usedModel = process.env["HF_MODEL"]?.trim() || "meta-llama/Llama-3.3-70B-Instruct";
+                  started = true;
+                  writer.write({ type: "text-start", id: textId });
+                  writer.write({ type: "text-delta", id: textId, delta: answer });
+                }
+              } catch (error) {
+                lastError = error;
+                if (request.signal.aborted) throw error;
+              }
+            }
+            // Keyless public text fallback keeps ordinary chat usable on local installs.
+            if (!started && !request.signal.aborted && !hasImage) {
+              try {
+                const answer = await generatePollinationsFallback(
+                  system,
+                  modelMessages as unknown as { role: string; content: unknown }[],
+                  request.signal,
+                );
+                if (answer) {
+                  usedModel = "pollinations/openai";
                   started = true;
                   writer.write({ type: "text-start", id: textId });
                   writer.write({ type: "text-delta", id: textId, delta: answer });
