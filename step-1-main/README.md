@@ -29,8 +29,11 @@ npm run dev
 
 The chat continues to work with its existing OpenRouter and built-in fallbacks when optional services are not configured. Keep all credentials in server-side environment variables; never put provider tokens in browser code.
 
+Google sign-in uses Firebase Authentication to show the Google account chooser, then exchanges the Google ID token for a Supabase session so existing chat and database authorization continue to work. Enable Google in Firebase Authentication and add each app hostname (including `localhost` and `127.0.0.1` for local development) to Firebase's authorized domains. Also configure the same Google OAuth client in Supabase Authentication → Providers → Google.
+
 | Variable | Purpose |
 | --- | --- |
+| `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` | Public Firebase web-app configuration for Google sign-in. |
 | `OPENROUTER_API_KEY` | Required for the primary chat model provider. |
 | `POLLINATIONS_API_KEY` | Optional key for the keyless text fallback; improves reliability and usage limits. |
 | `SEARXNG_URL` | Optional SearXNG instance for live web search. Without it, search falls back to DuckDuckGo and Indonesian Wikipedia; neither requires an API key. |

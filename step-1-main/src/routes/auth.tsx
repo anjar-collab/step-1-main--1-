@@ -2,9 +2,11 @@ import { Logo } from "@/components/app/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { firebaseAuth, googleAuthProvider } from "@/integrations/firebase/client";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { useTheme } from "@/components/theme-provider";
+import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -158,23 +160,27 @@ function AuthPage() {
   const signInWithGoogle = async () => {
     setBusy(true);
     try {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: `${window.location.origin}/auth`,
-          queryParams: {
-            prompt: "select_account",
-            access_type: "offline",
-          },
-          skipBrowserRedirect: false,
-        },
-      });
+      googleAuthProvider.setCustomParameters({ prompt: "select_account" });
+      const credentialResult = await signInWithPopup(firebaseAuth, googleAuthProvider);
+      const googleCredential = GoogleAuthProvider.credentialFromResult(credentialResult);
+      const idToken = googleCredential?.idToken;
+      if (!idToken) throw new Error("Google did not return an ID token.");
+
+      const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token: idToken });
       if (error) {
         console.error("Google OAuth failed", error);
-        toast.error("Google sign-in is temporarily unavailable. Please try again.");
+        toast.error("Google berhasil masuk, tetapi Supabase belum menerima login Google. Periksa konfigurasi provider Google di Supabase.");
+        return;
       }
-    } catch {
-      toast.error("Google sign-in is temporarily unavailable. Please try again.");
+      void navigate({ to: "/" });
+    } catch (error) {
+      console.error("Firebase Google sign-in failed", error);
+      const code = error instanceof Error && "code" in error ? String(error.code) : "";
+      toast.error(
+        code === "auth/unauthorized-domain"
+          ? "Domain aplikasi belum diizinkan di Firebase Authentication."
+          : "Login Google gagal. Periksa koneksi dan pengaturan Google di Firebase.",
+      );
     } finally {
       setBusy(false);
     }
